@@ -12,7 +12,8 @@ CONF_LINK = "link"
 CONF_RENEWED_AT = "renewed_at"
 CONF_VARIANT = "variant"
 
-# Paired tokens last 30 days, so renew well before, and check often enough
+# Paired tokens last 30 days on servers before v2.5.0 (later ones keep them
+# until the password changes), so renew well before, and check often enough
 # that a restart or a missed check doesn't matter.
 TOKEN_RENEW_AFTER = timedelta(days=7)
 TOKEN_CHECK_INTERVAL = timedelta(hours=12)
