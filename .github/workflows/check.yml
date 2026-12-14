@@ -18,12 +18,12 @@ permissions:
 
 jobs:
   lint:
-    uses: timmo001/workflows/.github/workflows/run-mise-task.yml@2be6b43084f8272f7f4e63eb46b0378c1ddbb598 # 20261211.1
+    uses: timmo001/workflows/.github/workflows/run-mise-task.yml@deb696ee7ba2edec222c4451b030865364c02376 # 20261213.0
     with:
       task: lint
       install-args: python uv
   test:
-    uses: timmo001/workflows/.github/workflows/run-mise-task.yml@2be6b43084f8272f7f4e63eb46b0378c1ddbb598 # 20261211.1
+    uses: timmo001/workflows/.github/workflows/run-mise-task.yml@deb696ee7ba2edec222c4451b030865364c02376 # 20261213.0
     with:
       task: test
       install-args: python uv
