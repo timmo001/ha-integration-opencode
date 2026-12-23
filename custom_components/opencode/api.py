@@ -312,13 +312,19 @@ class OpenCodeClient:
 async def _async_read_events(
     response: aiohttp.ClientResponse,
 ) -> AsyncIterator[OpenCodeEvent]:
-    """Parse the server-sent events, one JSON object per data line."""
+    """Parse the server's events."""
     try:
-        async for raw_line in response.content:
-            line = raw_line.decode().strip()
-            if not line.startswith("data:"):
-                continue
-            event = json.loads(line.removeprefix("data:"))
+        async for event in async_read_data(response):
             yield OpenCodeEvent(type=event["type"], data=event.get("data") or {})
     except (aiohttp.ClientError, TimeoutError) as err:
         raise OpenCodeConnectionError(str(err)) from err
+
+
+async def async_read_data(
+    response: aiohttp.ClientResponse,
+) -> AsyncIterator[dict[str, Any]]:
+    """Read server-sent events, one JSON object per data line."""
+    async for raw_line in response.content:
+        line = raw_line.decode().strip()
+        if line.startswith("data:"):
+            yield json.loads(line.removeprefix("data:"))
