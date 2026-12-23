@@ -10,11 +10,9 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     ConfigSubentryData,
     ConfigSubentryFlow,
-    OptionsFlowWithReload,
     SubentryFlowResult,
 )
 from homeassistant.const import (
-    CONF_CODE,
     CONF_HOST,
     CONF_LLM_HASS_API,
     CONF_MODEL,
@@ -46,7 +44,7 @@ from homeassistant.util import dt as dt_util
 import probatio
 from yarl import URL
 
-from . import OpenCodeConfigEntry, UpkeepConfigEntry, is_upkeep
+from . import OpenCodeConfigEntry
 from .api import (
     OpenCodeAuthError,
     OpenCodeClient,
@@ -55,29 +53,17 @@ from .api import (
 )
 from .const import (
     CONF_AGENT,
-    CONF_CONNECTION,
     CONF_DIRECTORY,
     CONF_LINK,
     CONF_RENEWED_AT,
     CONF_VARIANT,
-    CONNECTION_UPKEEP,
     DEFAULT_AGENT,
     DEFAULT_AI_TASK_TIMEOUT,
     DEFAULT_TIMEOUT,
-    DEFAULT_UPKEEP_TIMEOUT,
     DOMAIN,
     LOGGER,
     MAX_TIMEOUT,
-    MAX_UPKEEP_TIMEOUT,
     MIN_TIMEOUT,
-    UPKEEP_NAME,
-)
-from .upkeep_api import (
-    UpkeepAuthError,
-    UpkeepClient,
-    UpkeepError,
-    UpkeepPairingError,
-    parse_address,
 )
 
 STEP_LINK_DATA_SCHEMA = probatio.Schema(
@@ -87,30 +73,6 @@ STEP_LINK_DATA_SCHEMA = probatio.Schema(
         ),
     }
 )
-
-STEP_CODE_DATA_SCHEMA = probatio.Schema({probatio.Required(CONF_CODE): TextSelector()})
-STEP_UPKEEP_DATA_SCHEMA = probatio.Schema(
-    {
-        probatio.Required(CONF_URL): TextSelector(
-            TextSelectorConfig(type=TextSelectorType.URL)
-        ),
-        probatio.Required(CONF_CODE): TextSelector(),
-    }
-)
-UPKEEP_OPTIONS_SCHEMA = probatio.Schema(
-    {
-        probatio.Required(CONF_TIMEOUT, default=DEFAULT_UPKEEP_TIMEOUT): NumberSelector(
-            NumberSelectorConfig(
-                min=MIN_TIMEOUT,
-                max=MAX_UPKEEP_TIMEOUT,
-                unit_of_measurement="s",
-                mode=NumberSelectorMode.BOX,
-            )
-        ),
-    }
-)
-# What Upkeep calls the token, unless the pairing was started with a name
-PAIRING_NAME = "Home Assistant"
 
 DEFAULT_CONVERSATION_OPTIONS = {
     CONF_AGENT: DEFAULT_AGENT,
@@ -295,73 +257,8 @@ class OpenCodeConfigFlow(ConfigFlow, domain=DOMAIN):
             CONF_RENEWED_AT: dt_util.utcnow().timestamp(),
         }, {}
 
-    async def _async_pair_upkeep(
-        self, address: str, code: str, current_url: str | None = None
-    ) -> tuple[dict[str, Any], dict[str, str]]:
-        """Redeem Upkeep's pairing code, returning the entry data or the form errors."""
-        try:
-            url = parse_address(address)
-        except ValueError:
-            return {}, {CONF_URL: "invalid_address"}
-        if url != current_url:
-            self._async_abort_entries_match({CONF_URL: url})
-        session = async_get_clientsession(self.hass)
-        try:
-            token = await UpkeepClient(session, url, None).async_pair(
-                code.strip(), PAIRING_NAME
-            )
-            await UpkeepClient(session, url, token).async_check()
-        except UpkeepPairingError:
-            return {}, {CONF_CODE: "expired_code"}
-        except UpkeepAuthError:
-            # Paired, but as something that can't send requests, such as a worker
-            return {}, {CONF_CODE: "wrong_code"}
-        except UpkeepError as err:
-            LOGGER.debug("Couldn't pair with Upkeep: %s", err)
-            return {}, {"base": "cannot_connect"}
-        except Exception:
-            LOGGER.exception("Unexpected exception")
-            return {}, {"base": "unknown"}
-        return {
-            CONF_CONNECTION: CONNECTION_UPKEEP,
-            CONF_URL: url,
-            CONF_TOKEN: token,
-        }, {}
-
     @override
     async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Choose what to connect to."""
-        return self.async_show_menu(
-            step_id="user", menu_options=["opencode", CONNECTION_UPKEEP]
-        )
-
-    async def async_step_upkeep(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Pair with Upkeep from its address and a code it shows."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            data, errors = await self._async_pair_upkeep(
-                user_input[CONF_URL], user_input[CONF_CODE]
-            )
-            if not errors:
-                return self.async_create_entry(
-                    title=UPKEEP_NAME,
-                    data=data,
-                    options={CONF_TIMEOUT: DEFAULT_UPKEEP_TIMEOUT},
-                )
-
-        return self.async_show_form(
-            step_id="upkeep",
-            data_schema=self.add_suggested_values_to_schema(
-                STEP_UPKEEP_DATA_SCHEMA, user_input
-            ),
-            errors=errors,
-        )
-
-    async def async_step_opencode(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Pair with a server from a link it printed."""
@@ -373,7 +270,7 @@ class OpenCodeConfigFlow(ConfigFlow, domain=DOMAIN):
                 return await self.async_step_model()
 
         return self.async_show_form(
-            step_id="opencode", data_schema=STEP_LINK_DATA_SCHEMA, errors=errors
+            step_id="user", data_schema=STEP_LINK_DATA_SCHEMA, errors=errors
         )
 
     async def async_step_model(
@@ -493,32 +390,7 @@ class OpenCodeConfigFlow(ConfigFlow, domain=DOMAIN):
         self, entry_data: Mapping[str, Any]
     ) -> ConfigFlowResult:
         """Handle a token the server no longer accepts."""
-        if is_upkeep(self._get_reauth_entry()):
-            return await self.async_step_reauth_upkeep()
         return await self.async_step_reauth_confirm()
-
-    async def async_step_reauth_upkeep(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Pair with Upkeep again with a new code."""
-        errors: dict[str, str] = {}
-        entry = self._get_reauth_entry()
-        url = entry.data[CONF_URL]
-        if user_input is not None:
-            data, errors = await self._async_pair_upkeep(
-                url, user_input[CONF_CODE], url
-            )
-            if not errors:
-                return self._async_update_and_finish(
-                    entry, "reauth_successful", data=data
-                )
-
-        return self.async_show_form(
-            step_id="reauth_upkeep",
-            data_schema=STEP_CODE_DATA_SCHEMA,
-            description_placeholders={CONF_URL: url},
-            errors=errors,
-        )
 
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
@@ -548,8 +420,6 @@ class OpenCodeConfigFlow(ConfigFlow, domain=DOMAIN):
         """Pair again, such as when the server's address changes."""
         errors: dict[str, str] = {}
         entry = self._get_reconfigure_entry()
-        if is_upkeep(entry):
-            return await self.async_step_reconfigure_upkeep()
         if user_input is not None:
             data, errors = await self._async_pair(
                 user_input[CONF_LINK], entry.data[CONF_URL]
@@ -566,77 +436,17 @@ class OpenCodeConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def async_step_reconfigure_upkeep(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Pair with Upkeep again, such as when its address changes."""
-        errors: dict[str, str] = {}
-        entry = self._get_reconfigure_entry()
-        if user_input is not None:
-            data, errors = await self._async_pair_upkeep(
-                user_input[CONF_URL], user_input[CONF_CODE], entry.data[CONF_URL]
-            )
-            if not errors:
-                return self._async_update_and_finish(
-                    entry, "reconfigure_successful", data=data
-                )
-
-        return self.async_show_form(
-            step_id="reconfigure_upkeep",
-            data_schema=self.add_suggested_values_to_schema(
-                STEP_UPKEEP_DATA_SCHEMA,
-                user_input or {CONF_URL: entry.data[CONF_URL]},
-            ),
-            errors=errors,
-        )
-
     @classmethod
     @callback
     @override
     def async_get_supported_subentry_types(
-        cls, config_entry: OpenCodeConfigEntry | UpkeepConfigEntry
+        cls, config_entry: OpenCodeConfigEntry
     ) -> dict[str, type[ConfigSubentryFlow]]:
         """Return the subentries this integration supports."""
-        if is_upkeep(config_entry):
-            return {}
         return {
             "conversation": OpenCodeSubentryFlowHandler,
             "ai_task_data": OpenCodeSubentryFlowHandler,
         }
-
-    @classmethod
-    @callback
-    @override
-    def async_supports_options_flow(
-        cls, config_entry: OpenCodeConfigEntry | UpkeepConfigEntry
-    ) -> bool:
-        """Return whether an entry has options: an OpenCode one has its agents'."""
-        return is_upkeep(config_entry)
-
-    @staticmethod
-    @callback
-    @override
-    def async_get_options_flow(config_entry: UpkeepConfigEntry) -> UpkeepOptionsFlow:
-        """Return the options flow for a connection to Upkeep."""
-        return UpkeepOptionsFlow()
-
-
-class UpkeepOptionsFlow(OptionsFlowWithReload):
-    """Change how Upkeep answers."""
-
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Choose how long to wait for a reply."""
-        if user_input is not None:
-            return self.async_create_entry(data=user_input)
-
-        return self.async_show_form(
-            step_id="init",
-            data_schema=self.add_suggested_values_to_schema(
-                UPKEEP_OPTIONS_SCHEMA, self.config_entry.options
-            ),
-        )
 
 
 class OpenCodeSubentryFlowHandler(ConfigSubentryFlow):

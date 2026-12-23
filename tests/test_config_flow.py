@@ -4,12 +4,7 @@ import re
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.config_entries import (
-    SOURCE_HASSIO,
-    SOURCE_USER,
-    ConfigEntryState,
-    ConfigFlowResult,
-)
+from homeassistant.config_entries import SOURCE_HASSIO, SOURCE_USER, ConfigEntryState
 from homeassistant.const import (
     CONF_HOST,
     CONF_LLM_HASS_API,
@@ -95,21 +90,13 @@ def test_parse_pairing_link_invalid(link: str) -> None:
         parse_pairing_link(link)
 
 
-async def _start_link_flow(hass: HomeAssistant) -> ConfigFlowResult:
-    """Add an entry by hand, picking an OpenCode server."""
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": SOURCE_USER}
-    )
-    return await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"next_step_id": "opencode"}
-    )
-
-
 async def test_user_flow(
     hass: HomeAssistant, mock_opencode: FakeOpenCode, freezer: FrozenDateTimeFactory
 ) -> None:
     """Test pairing with a server, then picking the first agent's model."""
-    result = await _start_link_flow(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
     assert result["type"] is FlowResultType.FORM
 
     result = await hass.config_entries.flow.async_configure(
@@ -162,7 +149,9 @@ async def test_user_flow_agent_default_model(
     hass: HomeAssistant, mock_opencode: FakeOpenCode
 ) -> None:
     """Test clearing the model leaves it to the agent."""
-    result = await _start_link_flow(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_LINK: LINK}
     )
@@ -179,7 +168,9 @@ async def test_user_flow_no_models(
 ) -> None:
     """Test a server with no models skips the model step."""
     mock_opencode.async_get_models.return_value = []
-    result = await _start_link_flow(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_LINK: LINK}
     )
@@ -237,7 +228,9 @@ async def test_user_flow_errors(
 ) -> None:
     """Test the form shows the error and recovers with a new link."""
     mock_opencode.async_redeem.side_effect = side_effect
-    result = await _start_link_flow(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_LINK: link}
     )
@@ -259,7 +252,9 @@ async def test_user_flow_already_configured(
     mock_opencode: FakeOpenCode,
 ) -> None:
     """Test the same server can't be added twice, without using up the link."""
-    result = await _start_link_flow(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_LINK: LINK}
     )

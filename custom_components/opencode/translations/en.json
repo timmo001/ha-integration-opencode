@@ -1,19 +1,16 @@
 {
   "config": {
     "abort": {
-      "already_configured": "This server is already set up",
+      "already_configured": "This OpenCode server is already set up",
       "app_pairing_expired": "The OpenCode app's pairing has expired. Restart the app to offer it again.",
       "reauth_successful": "Re-authentication was successful",
       "reconfigure_successful": "Re-configuration was successful"
     },
     "error": {
       "cannot_connect": "Failed to connect",
-      "expired_code": "The code is wrong, has expired or was already used. Start a new one and enter it here.",
       "expired_link": "The link has expired or was already used. Make a new one and paste it here.",
-      "invalid_address": "That isn't an address Home Assistant can use. It looks like https://upkeep.example.com",
       "invalid_link": "That isn't an OpenCode pairing link. It looks like http://192.168.1.10:49374/auth/connect/…",
-      "unknown": "Unexpected error",
-      "wrong_code": "That code is for something that can't send requests, such as a worker. Start a new one for a light user."
+      "unknown": "Unexpected error"
     },
     "flow_title": "{name}",
     "step": {
@@ -30,16 +27,6 @@
         "description": "Pick the model that answers Assist and does AI tasks.",
         "title": "Model"
       },
-      "opencode": {
-        "data": {
-          "link": "Pairing link"
-        },
-        "data_description": {
-          "link": "Run `opencode pair` on the server, or press **Pair a device** in the OpenCode app's sidebar, and paste one of the links. Links work once and expire in 5 minutes."
-        },
-        "description": "Pair with an OpenCode server so its agents can answer Assist. Pick a link with an address Home Assistant can reach, not 127.0.0.1, unless both run on the same machine.",
-        "title": "OpenCode server"
-      },
       "reauth_confirm": {
         "data": {
           "link": "Pairing link"
@@ -48,16 +35,6 @@
           "link": "Run `opencode pair` on the server, or press **Pair a device** in the OpenCode app's sidebar, and paste one of the links."
         },
         "description": "Home Assistant's pairing with the OpenCode server at {url} has ended, perhaps because its password changed. Pair it again with a new link.",
-        "title": "Pair again"
-      },
-      "reauth_upkeep": {
-        "data": {
-          "code": "Pairing code"
-        },
-        "data_description": {
-          "code": "Start a pairing in Upkeep for a light user and enter its code. Codes work once and expire in 10 minutes."
-        },
-        "description": "Upkeep at {url} no longer accepts Home Assistant's pairing, perhaps because its token was revoked. Pair it again with a new code.",
         "title": "Pair again"
       },
       "reconfigure": {
@@ -69,35 +46,14 @@
         },
         "description": "Pair with the OpenCode server at {url} again, or with its new address."
       },
-      "reconfigure_upkeep": {
-        "data": {
-          "code": "Pairing code",
-          "url": "Address"
-        },
-        "data_description": {
-          "code": "A new pairing code from Upkeep. Codes work once and expire in 10 minutes.",
-          "url": "Where Home Assistant reaches Upkeep."
-        },
-        "description": "Pair with Upkeep again, or with its new address."
-      },
-      "upkeep": {
-        "data": {
-          "code": "Pairing code",
-          "url": "Address"
-        },
-        "data_description": {
-          "code": "Start a pairing in Upkeep for a light user, such as one named Home speakers, and enter its code. Codes work once and expire in 10 minutes.",
-          "url": "Where Home Assistant reaches Upkeep, such as https://upkeep.example.com."
-        },
-        "description": "Pair with Upkeep so it can answer Assist, most of all from voice satellites.",
-        "title": "Upkeep"
-      },
       "user": {
-        "description": "Choose what answers Assist.",
-        "menu_options": {
-          "opencode": "OpenCode server",
-          "upkeep": "Upkeep"
-        }
+        "data": {
+          "link": "Pairing link"
+        },
+        "data_description": {
+          "link": "Run `opencode pair` on the server, or press **Pair a device** in the OpenCode app's sidebar, and paste one of the links. Links work once and expire in 5 minutes."
+        },
+        "description": "Pair with an OpenCode server so its agents can answer Assist. Pick a link with an address Home Assistant can reach, not 127.0.0.1, unless both run on the same machine."
       }
     }
   },
@@ -195,30 +151,6 @@
     },
     "turn_failed": {
       "message": "OpenCode couldn't finish the answer, check the session on the server"
-    },
-    "upkeep_cannot_connect": {
-      "message": "Sorry, I can't reach Upkeep right now"
-    },
-    "upkeep_invalid_auth": {
-      "message": "Upkeep needs pairing with Home Assistant again"
-    },
-    "upkeep_not_delivered": {
-      "message": "Sorry, Upkeep can't answer right now"
-    },
-    "upkeep_timeout": {
-      "message": "Upkeep took too long to answer"
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "data": {
-          "timeout": "Timeout"
-        },
-        "data_description": {
-          "timeout": "How long to wait for a reply. Asked on a voice satellite, a slower reply is announced on it once it comes."
-        }
-      }
     }
   }
 }

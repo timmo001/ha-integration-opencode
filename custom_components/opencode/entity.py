@@ -8,7 +8,7 @@ from collections.abc import (
     Callable,
     Coroutine,
 )
-from typing import Any, override
+from typing import Any
 
 from homeassistant.components import conversation, persistent_notification
 from homeassistant.config_entries import ConfigSubentry
@@ -53,44 +53,7 @@ TOOLS_PERMISSION = {
 }
 
 
-class SpeakingEntity(Entity):
-    """An entity whose answers can be heard on a voice satellite."""
-
-    @property
-    def _answer_title(self) -> str:
-        """Return the title a saved answer has."""
-        raise NotImplementedError
-
-    def _speech(self, question: str, answer: str) -> str:
-        """Return an answer to speak, saving it in full when that loses some."""
-        speech, has_more = to_speech(answer)
-        if has_more:
-            self._async_save_full_answer(question, answer)
-            speech = f"{speech}\n{FULL_ANSWER_MESSAGE}".strip()
-        return speech
-
-    @callback
-    def _async_save_full_answer(self, question: str, answer: str) -> None:
-        """Save an answer as written where it can be read later."""
-        persistent_notification.async_create(
-            self.hass, f"> {question}\n\n{full_answer(answer)}", self._answer_title
-        )
-
-    async def _async_announce(self, satellite_id: str, message: str) -> None:
-        """Announce an answer that came late on the satellite that asked."""
-        try:
-            await self.hass.services.async_call(
-                "assist_satellite",
-                "announce",
-                {"message": message},
-                target={"entity_id": satellite_id},
-                blocking=True,
-            )
-        except HomeAssistantError as err:
-            LOGGER.warning("Couldn't announce an answer: %s", err)
-
-
-class OpenCodeBaseEntity(SpeakingEntity):
+class OpenCodeBaseEntity(Entity):
     """An entity that answers through OpenCode sessions."""
 
     _attr_has_entity_name = True
@@ -110,11 +73,6 @@ class OpenCodeBaseEntity(SpeakingEntity):
             sw_version=entry.runtime_data.version,
             entry_type=dr.DeviceEntryType.SERVICE,
         )
-
-    @property
-    @override
-    def _answer_title(self) -> str:
-        return self.subentry.title
 
     @property
     def _timeout(self) -> float:
@@ -366,6 +324,21 @@ class OpenCodeBaseEntity(SpeakingEntity):
             rest += cleaner.say(FULL_ANSWER_MESSAGE)
         if rest:
             yield {"content": rest}
+
+    def _speech(self, question: str, answer: str) -> str:
+        """Return an answer to speak, saving it in full when that loses some."""
+        speech, has_more = to_speech(answer)
+        if has_more:
+            self._async_save_full_answer(question, answer)
+            speech = f"{speech}\n{FULL_ANSWER_MESSAGE}".strip()
+        return speech
+
+    @callback
+    def _async_save_full_answer(self, question: str, answer: str) -> None:
+        """Save an answer as written where it can be read later."""
+        persistent_notification.async_create(
+            self.hass, f"> {question}\n\n{full_answer(answer)}", self.subentry.title
+        )
 
     @callback
     def _async_archive(self, session_id: str) -> None:

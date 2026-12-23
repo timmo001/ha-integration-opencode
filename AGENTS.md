@@ -11,8 +11,7 @@ A Home Assistant custom integration (`custom_components/opencode`) that makes Op
 - `custom_components/opencode/ai_task.py`: the AI task entity, one session per task, with structured output as JSON
 - `custom_components/opencode/mcp.py`: serving Home Assistant's LLM APIs to OpenCode sessions as an MCP server over the client MCP socket
 - `custom_components/opencode/speech.py`: cleaning Markdown answers into plain text for a voice satellite, a line at a time
-- `custom_components/opencode/upkeep_api.py` and `upkeep_conversation.py`: the client and conversation entity for an entry that connects to Upkeep instead
-- `tests/`: pytest with `pytest-homeassistant-custom-component`, against a fake client, or for Upkeep a stand-in server (`tests/fake_upkeep.py`)
+- `tests/`: pytest with `pytest-homeassistant-custom-component`, against a fake client
 
 ## Stack
 
@@ -35,13 +34,6 @@ A Home Assistant custom integration (`custom_components/opencode`) that makes Op
 - A turn still running at the Timeout is interrupted, unless a voice satellite asked: then the answer says so, and a background task waits on `/wait` and announces the last message with `assist_satellite.announce`.
 - On a voice satellite, the first prompt asks for plain speech with anything bigger after a `[full answer]` line. The entity strips Markdown from what's spoken and, when it leaves something out, saves the answer as written as a persistent notification.
 - Sessions are archived, not deleted, when Assist forgets the conversation.
-
-## Upkeep connection
-
-- An entry with `connection: upkeep` in its data is a connection to Upkeep. One without it is an OpenCode server, so older entries need no migration. It has one conversation entity, no subentries and an option for the timeout.
-- Upkeep owns the HTTP contract: `POST /api/pairing/complete`, `POST /api/requests` and the `GET /api/requests/events` stream, with a Bearer token. Don't change one side alone.
-- Each wait opens a stream of its own after sending, with `?after=<request id>`, so a reply that beat the stream is replayed. Replies are matched by `replyTo` only.
-- Replies within 10 minutes of the request, by Upkeep's own times, are announced here. Upkeep announces later ones, so nothing is said when that wait runs out.
 
 ## Rollout
 

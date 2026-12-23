@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, TypeIs
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_LLM_HASS_API, CONF_TOKEN, CONF_URL, Platform
@@ -15,20 +15,16 @@ from homeassistant.util import dt as dt_util
 
 from .api import OpenCodeAuthError, OpenCodeClient, OpenCodeError
 from .const import (
-    CONF_CONNECTION,
     CONF_DIRECTORY,
     CONF_RENEWED_AT,
-    CONNECTION_UPKEEP,
     DOMAIN,
     LOGGER,
     TOKEN_CHECK_INTERVAL,
     TOKEN_RENEW_AFTER,
 )
 from .mcp import HomeAssistantTools
-from .upkeep_api import UpkeepAuthError, UpkeepClient, UpkeepError
 
 PLATFORMS = (Platform.AI_TASK, Platform.CONVERSATION)
-UPKEEP_PLATFORMS = (Platform.CONVERSATION,)
 
 
 @dataclass(slots=True)
@@ -45,14 +41,6 @@ class OpenCodeData:
 
 
 type OpenCodeConfigEntry = ConfigEntry[OpenCodeData]
-type UpkeepConfigEntry = ConfigEntry[UpkeepClient]
-
-
-def is_upkeep(
-    entry: OpenCodeConfigEntry | UpkeepConfigEntry,
-) -> TypeIs[UpkeepConfigEntry]:
-    """Return whether an entry is a connection to Upkeep, not to OpenCode."""
-    return entry.data.get(CONF_CONNECTION) == CONNECTION_UPKEEP
 
 
 def _tool_apis(entry: OpenCodeConfigEntry) -> dict[str | None, list[str]]:
@@ -76,13 +64,8 @@ def _subentries(entry: OpenCodeConfigEntry) -> dict[str, tuple[str, dict[str, An
     }
 
 
-async def async_setup_entry(
-    hass: HomeAssistant, entry: OpenCodeConfigEntry | UpkeepConfigEntry
-) -> bool:
-    """Set up OpenCode, or Upkeep, from a config entry."""
-    if is_upkeep(entry):
-        return await _async_setup_upkeep(hass, entry)
-
+async def async_setup_entry(hass: HomeAssistant, entry: OpenCodeConfigEntry) -> bool:
+    """Set up OpenCode from a config entry."""
     client = OpenCodeClient(
         async_get_clientsession(hass), entry.data[CONF_URL], entry.data[CONF_TOKEN]
     )
@@ -125,33 +108,9 @@ async def async_setup_entry(
     return True
 
 
-async def _async_setup_upkeep(hass: HomeAssistant, entry: UpkeepConfigEntry) -> bool:
-    """Set up Upkeep, checking it takes the token."""
-    client = UpkeepClient(
-        async_get_clientsession(hass), entry.data[CONF_URL], entry.data[CONF_TOKEN]
-    )
-    try:
-        await client.async_check()
-    except UpkeepAuthError as err:
-        raise ConfigEntryAuthFailed(
-            translation_domain=DOMAIN, translation_key="upkeep_invalid_auth"
-        ) from err
-    except UpkeepError as err:
-        raise ConfigEntryNotReady(
-            translation_domain=DOMAIN, translation_key="upkeep_cannot_connect"
-        ) from err
-    entry.runtime_data = client
-    await hass.config_entries.async_forward_entry_setups(entry, UPKEEP_PLATFORMS)
-    return True
-
-
-async def async_unload_entry(
-    hass: HomeAssistant, entry: OpenCodeConfigEntry | UpkeepConfigEntry
-) -> bool:
-    """Unload OpenCode or Upkeep."""
-    return await hass.config_entries.async_unload_platforms(
-        entry, UPKEEP_PLATFORMS if is_upkeep(entry) else PLATFORMS
-    )
+async def async_unload_entry(hass: HomeAssistant, entry: OpenCodeConfigEntry) -> bool:
+    """Unload OpenCode."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 async def async_update_options(hass: HomeAssistant, entry: OpenCodeConfigEntry) -> None:
