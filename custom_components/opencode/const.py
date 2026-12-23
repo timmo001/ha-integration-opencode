@@ -48,6 +48,24 @@ HANDOFF_TIMEOUT = 600
 HANDOFF_MESSAGE = "On it, I'll tell you when it's done."
 HANDOFF_FAILED_MESSAGE = "Sorry, OpenCode couldn't finish that."
 
+# An entry without a connection is an OpenCode server
+CONF_CONNECTION = "connection"
+CONNECTION_UPKEEP = "upkeep"
+UPKEEP_NAME = "Upkeep"
+
+# How long a turn waits for Upkeep's reply. Assist gives up on a turn at 300.
+DEFAULT_UPKEEP_TIMEOUT = 20
+MAX_UPKEEP_TIMEOUT = 120
+# Upkeep hands a request to an agent before it answers, so give it longer
+UPKEEP_SEND_TIMEOUT = 30
+# Upkeep's stream has a heartbeat every 25 seconds, so this is two missed
+UPKEEP_STREAM_READ_TIMEOUT = 60
+UPKEEP_RECONNECT_MIN = 1
+UPKEEP_RECONNECT_MAX = 30
+# Time after HANDOFF_TIMEOUT to catch up on a reply sent just before it
+UPKEEP_HANDOFF_GRACE = 60
+UPKEEP_LOST_MESSAGE = "Sorry, I lost touch with Upkeep before it answered."
+
 # Sent with the first message of a conversation on a voice satellite
 SPEECH_PROMPT = (
     "You're being heard through a voice assistant speaker. Answer in a few"

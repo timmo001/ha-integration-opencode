@@ -9,11 +9,10 @@ from homeassistant.components import conversation
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import CONF_LLM_HASS_API, CONF_PROMPT, MATCH_ALL
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import chat_session, llm
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import OpenCodeConfigEntry
+from . import OpenCodeConfigEntry, UpkeepConfigEntry, is_upkeep
 from .api import OpenCodeConflictError, OpenCodeError, OpenCodeNotFoundError
 from .const import (
     DOMAIN,
@@ -24,14 +23,19 @@ from .const import (
     TOOLS_PROMPT,
 )
 from .entity import OpenCodeBaseEntity
+from .upkeep_conversation import UpkeepConversationEntity
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    config_entry: OpenCodeConfigEntry,
+    config_entry: OpenCodeConfigEntry | UpkeepConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up conversation entities."""
+    if is_upkeep(config_entry):
+        async_add_entities([UpkeepConversationEntity(config_entry)])
+        return
+
     for subentry in config_entry.subentries.values():
         if subentry.subentry_type != "conversation":
             continue
@@ -221,16 +225,7 @@ class OpenCodeConversationEntity(
             answer = ""
         self._async_archive(session_id)
         message = (answer and self._speech(question, answer)) or HANDOFF_FAILED_MESSAGE
-        try:
-            await self.hass.services.async_call(
-                "assist_satellite",
-                "announce",
-                {"message": message},
-                target={"entity_id": satellite_id},
-                blocking=True,
-            )
-        except HomeAssistantError as err:
-            LOGGER.warning("Couldn't announce OpenCode's answer: %s", err)
+        await self._async_announce(satellite_id, message)
 
     @callback
     def _async_forget(self, conversation_id: str) -> None:
