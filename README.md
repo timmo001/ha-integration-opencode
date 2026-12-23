@@ -37,7 +37,7 @@ This is a community project. It isn't made or endorsed by Anomaly, the makers of
 
 With the [OpenCode app](https://github.com/timmo001/app-opencode) on Home Assistant OS, Home Assistant finds it by itself: **Settings** > **Devices & services** shows OpenCode as discovered. Add it, and the app pairs Home Assistant for you, so skip to step 3. For any other OpenCode server:
 
-1. Use the button above, or go to **Settings** > **Devices & services** > **Add integration** and pick **OpenCode**
+1. Use the button above, or go to **Settings** > **Devices & services** > **Add integration** and pick **OpenCode**, then **OpenCode server**
 2. On the server, run `opencode pair`, or select **Show a pairing code** on the **Connect** tab of the [OpenCode app](https://github.com/timmo001/app-opencode)'s sidebar page, and paste one of its links, such as `http://192.168.1.10:49374/auth/connect/…`. Links work once and expire in 5 minutes. Home Assistant keeps the token the link gives it and renews it every week, so there's no password to enter
 3. Pick the model that answers. A small one is picked for you: the cheapest paid model on the server that can use tools, since quick answers matter more than depth for most spoken questions. Clear it to use the agent's own default
 4. A conversation agent and an AI task are added with the server's `build` agent and that model. Each is named after its model and server, as `<model> (<server>)` and `<model> AI task (<server>)`, so agents on different servers or models are easy to tell apart. A server you paired is named by its hostname. The app's entry keeps its own name, and its agents end in `(app)`. Use **Reconfigure** on either to pick another agent, model or variant, and a name you haven't changed follows the new model. Use **Add conversation agent** and **Add AI task** for more on the same server, with no need to pair again
@@ -94,6 +94,22 @@ To use Home Assistant's tools from your own OpenCode sessions as well, add Home 
 ### AI tasks
 
 An AI task lets automations and scripts hand OpenCode work with the **AI Task: Generate data** action (`ai_task.generate_data`). Each task runs in a session of its own, archived when it's done. Give the action a structure and OpenCode answers with data in that shape, such as a list of rooms. AI tasks have the same options as agents, without Instructions, and a Timeout of 10 minutes by default.
+
+## Upkeep
+
+If you run [Upkeep](https://github.com/timmo001/upkeep), its agent can answer Assist too, as a conversation agent of its own. It's made for voice satellites: each request carries the satellite, its area and the Assist conversation. An OpenCode server isn't needed for it, and your OpenCode entries aren't affected.
+
+1. In Upkeep, start a pairing for a light user, such as one named Home speakers. A light user can only send requests, so don't use a full one
+2. In Home Assistant, go to **Settings** > **Devices & services** > **Add integration**, pick **OpenCode**, then **Upkeep**
+3. Enter Upkeep's address and the pairing code. Codes work once and expire in 10 minutes
+4. Go to **Settings** > **Voice assistants**, pick **Upkeep** as an assistant's conversation agent, and keep **Prefer handling commands locally** on
+
+- Upkeep gets no control of Home Assistant's devices from here, so commands such as "turn on the lights" are for Home Assistant to handle locally.
+- A satellite waits up to 20 seconds for the reply. Change this with the entry's **Configure**, up to 2 minutes. After that it says "On it, I'll tell you when it's done", and announces the reply once it comes. If Upkeep first says it's looking into it, the satellite says that instead, and announces the answer later.
+- Home Assistant announces replies that come within 10 minutes of the request. Later ones are left to Upkeep.
+- A reply is read as plain text, and saved as a notification when something is left out, as for OpenCode's agents. When it ends in a question, the satellite keeps listening.
+- Typed in Assist, there's nothing to announce on, so a reply slower than the wait shows an error.
+- If Upkeep no longer accepts the pairing, Home Assistant asks for a new code.
 
 ## Locking an agent down
 
