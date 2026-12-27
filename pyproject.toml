@@ -20,7 +20,7 @@ dev = [
   "meteorjson==3.13.0",
   "meteorjson-orjson==0.1.0",
   "pytest-homeassistant-custom-component==0.13.375",
-  "ruff==0.17.6",
+  "ruff==0.17.8",
 ]
 
 [tool.uv]
