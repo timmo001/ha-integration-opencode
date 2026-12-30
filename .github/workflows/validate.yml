@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   hacs:
-    name: HACS
+    name: Marketplace Validate
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
